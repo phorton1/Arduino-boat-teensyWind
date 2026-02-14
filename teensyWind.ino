@@ -1,15 +1,26 @@
 //-------------------------------------------
-// teensyGPS.ino
+// teensyWind.ino
 //-------------------------------------------
-// A neo6m based GPS device that uses the Boat library
-// for encoding and transport.
+// A teensy4.0 based program and hardware to test an ST450 Wind Tranducer.
+// Could fairly easily grow into a replacement for ST50/ST60 Instrument display heads.
 //
-// Contains a nominal USB Serial UI that can turn the GPS unit (parser)
-// on and off and display debugging information.
+// Takes 12V from Seatalk or NMEA2000 bus.
+// Feeds the vane with GND and 8V from an L7808CV boltage regulator.
+// Uses voltage divders to cut the Green and Blue sensor volts
+//		from 2 to 8V to 0 to 3.3V for the teensy ADC inputs.
+// Just pulls the Yellow up to 3.3V and reads it directly,
+// Needs local encoders for ST & 2000.
 //
-// Connects to the neo6m device via the NEO_SERIAL port (default = Serial5)
-// and parses nmea0183 messags into a model that can be sent out via
-// Seatalk (and/or NMEA2000).
+// Contains the math to convert the blue/green signal to an angle.
+// Does not yet contain the (nearly trivial) pulse rate to wind speed code.
+//
+// Facing the VANE connector (PINS) with the notch at 6:00pm
+//
+// 		1 - Yellow @ 7 o'clock = wind speed
+// 		2 - Blue @ 10 o'clock = port wind direction
+// 		3 - Green @ 12 o'clock = starboard wind direction
+// 		4 - Red @ 2 o'clock = 8VDC in
+// 		5 - Black/Shield @ 5 o'clock = ground
 
 #define WITH_ST  0
 #define WITH_2000 0
@@ -410,12 +421,6 @@ static void handleSerial()
 
 void loop()
 {
-
-
-	int i_blue = analogRead(PIN_BLUE);
-	int i_green = analogRead(PIN_GREEN);
-	int i_yellow = analogRead(PIN_YELLOW);
-
 	#if 0
 		static int min_blue = 10000;
 		static int max_blue = 0;
@@ -428,6 +433,10 @@ void loop()
 	#endif
 
 
+	int i_blue = analogRead(PIN_BLUE);
+	int i_green = analogRead(PIN_GREEN);
+	int i_yellow = analogRead(PIN_YELLOW);
+
 	float cb = float(i_blue  - CENTER_12_BIT);
 	float cg = float(i_green - CENTER_12_BIT);
 	float angle = atan2f(cg, cb) * 180.0f / 3.14159265358979f;
@@ -438,12 +447,16 @@ void loop()
 		angle += 360.0f;
 	}
 
-
 	Serial.print(i_blue);
 	Serial.print(" ");
 	Serial.print(i_yellow);
 	Serial.print(" ");
 	Serial.print(i_green);
+	Serial.print(" ");
+	Serial.print(angle);
+	Serial.println();
+	delay(20);
+
 
 	#if 0
 		Serial.print(" ");
@@ -456,11 +469,6 @@ void loop()
 		Serial.print(max_green);
 	#endif
 	
-	Serial.print(" ");
-	Serial.print(angle);
-	Serial.println();
-	delay(20);
-
 	//-------------------
 	// SEATALK
 	//-------------------
